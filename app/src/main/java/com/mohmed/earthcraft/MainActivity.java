@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -41,6 +42,8 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 4711;
 
     private WebView web;
+    /** The game's own loading picture, on screen until the login page is ready. */
+    private FrameLayout launch;
     private PermissionRequest pendingWebPermission;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final long startMs = System.currentTimeMillis();
@@ -151,10 +154,21 @@ public class MainActivity extends Activity {
             }
         });
 
-        // No launch screen of our own: the game page is the first thing drawn.
+        // The launch screen is the game's own loading picture: it is there from the first
+        // frame and fades away the moment the login page is really on screen.
+        launch = new FrameLayout(this);
+        launch.setBackgroundColor(Color.parseColor("#050B1B"));
+        ImageView art = new ImageView(this);
+        art.setImageResource(R.drawable.launch_art);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        launch.addView(art, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#050B1B"));
         root.addView(web, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(launch, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
@@ -210,6 +224,7 @@ public class MainActivity extends Activity {
                         servedVersion = Updater.activeVersion(MainActivity.this);
                         pendingHotVersion = "";
                         Log.i(TAG, "EC: hot-applied " + servedVersion + ", reloading now");
+                        showLaunch();
                         loadGame();
                     } else if (attempt < 24) {
                         // the page may still be loading, or the player is mid-typing / in the game:
@@ -234,6 +249,7 @@ public class MainActivity extends Activity {
                 value -> {
                     if (value != null && value.contains("yes")) {
                         Log.i(TAG, "EC: page visible after " + (System.currentTimeMillis() - startMs) + "ms");
+                        hideLaunch();
                         if (!pendingHotVersion.isEmpty() && !pendingHotVersion.equals(servedVersion)) {
                             tryHotApply(0);
                         }
@@ -243,8 +259,24 @@ public class MainActivity extends Activity {
                         }, 250);
                     } else {
                         Log.i(TAG, "EC: page never reported itself visible");
+                        hideLaunch();
                     }
                 });
+    }
+
+    private void hideLaunch() {
+        if (launch == null || launch.getVisibility() != View.VISIBLE) return;
+        launch.animate().alpha(0f).setDuration(200).withEndAction(new Runnable() {
+            @Override public void run() {
+                if (launch != null) launch.setVisibility(View.GONE);
+            }
+        }).start();
+    }
+
+    private void showLaunch() {
+        if (launch == null) return;
+        launch.setAlpha(1f);
+        launch.setVisibility(View.VISIBLE);
     }
 
     /** Logs what the page really has: canvas, three.js, firebase, the login gate. */

@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
@@ -141,7 +142,7 @@ final class Updater {
         byte[] manifest = httpGet(base + "version.json?ts=" + System.currentTimeMillis(), 15000);
         if (manifest != null) {
             try {
-                JSONObject o = new JSONObject(new String(manifest, "UTF-8"));
+                JSONObject o = new JSONObject(new String(manifest, StandardCharsets.UTF_8));
                 String v = o.optString("version", "");
                 JSONArray arr = o.optJSONArray("files");
                 if (!v.isEmpty() && arr != null && arr.length() > 0) {
@@ -226,7 +227,7 @@ final class Updater {
             }
             writeFile(new File(tmp, name), data);
         }
-        writeFile(new File(tmp, "version.txt"), hash.getBytes("UTF-8"));
+        writeFile(new File(tmp, "version.txt"), hash.getBytes(StandardCharsets.UTF_8));
 
         File pending = pendingDir(c);
         deleteTree(pending);
@@ -296,7 +297,7 @@ final class Updater {
         int r;
         while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
         in.close();
-        return new String(out.toByteArray(), "UTF-8");
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private static String readText(File f) throws Exception {

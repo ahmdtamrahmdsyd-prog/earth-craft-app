@@ -3,7 +3,7 @@
     <!-- Android 12+ draws its own launch screen: the app icon on the game's dark colour,
          with no animation, so a tap on the icon goes straight into the game. -->
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
-        <item name="android:windowBackground">@drawable/launch_screen</item>
+        <item name="android:windowBackground">@color/boot_bg</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowContentOverlay">@null</item>

@@ -7,9 +7,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
-import android.view.Gravity;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -154,14 +152,10 @@ public class MainActivity extends Activity {
 
         // dark cover with the game's logo: the player never sees a white/blue flash or
         // the 3D menu before the login page is actually on screen
+        // plain dark panel in the game's own colour: no big logo to sit through,
+        // it is only there so the 3D menu never shows before the login page
         splash = new FrameLayout(this);
         splash.setBackgroundColor(Color.parseColor("#050B1B"));
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
-        int size = (int) (getResources().getDisplayMetrics().density * 128);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size);
-        lp.gravity = Gravity.CENTER;
-        splash.addView(logo, lp);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#050B1B"));

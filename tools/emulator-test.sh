@@ -18,8 +18,10 @@ curl -sS http://127.0.0.1:8080/version.json | head -5
 
 adb shell am force-stop com.mohmed.earthcraft
 adb logcat -c
-adb shell am start -W -n com.mohmed.earthcraft/.MainActivity
-sleep 35
+adb shell am start -n com.mohmed.earthcraft/.MainActivity
+sleep 2
+timeout 60 adb exec-out screencap -p > shots/0-launch.png || true
+sleep 33
 timeout 60 adb exec-out screencap -p > shots/1-open-from-apk.png || true
 timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/1-logcat.txt || true
 

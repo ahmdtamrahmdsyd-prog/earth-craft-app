@@ -253,7 +253,8 @@ public class MainActivity extends Activity {
                         if (!pendingHotVersion.isEmpty() && !pendingHotVersion.equals(servedVersion)) {
                             tryHotApply(0);
                         }
-                    } else if (attempt < 40) {
+                    } else if (attempt < 120) {
+                        // a slow phone can take a while; keep the loading picture up to 30s
                         handler.postDelayed(new Runnable() {
                             @Override public void run() { logWhenVisible(attempt + 1); }
                         }, 250);

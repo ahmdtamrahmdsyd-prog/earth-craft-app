@@ -18,6 +18,9 @@ check 'TESTV2'           shots/3-logcat.txt "the page on screen is not the downl
 [ -s shots/3-after-update.png ] || { echo "FAILED: no screenshot after the update"; fail=1; }
 [ -s shots/6-launcher.png ] || { echo "FAILED: no screenshot of the launcher"; fail=1; }
 [ -s shots/0-launch.png ] || { echo "FAILED: no screenshot of the first launch frame"; fail=1; }
+if grep -q 'FATAL EXCEPTION' shots/*-logcat.txt 2>/dev/null; then
+  echo "FAILED: the app crashed"; grep -h -A3 'FATAL EXCEPTION' shots/*-logcat.txt | head -20; fail=1
+fi
 grep -h 'EC: serve=' shots/*-logcat.txt || true
 [ $fail -eq 0 ] && echo "OK: opens from the APK copy, three.js + Firebase load, a newer copy shows up in the same session and after reopen"
 exit $fail

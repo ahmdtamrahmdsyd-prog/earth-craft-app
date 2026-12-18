@@ -43,12 +43,4 @@ grep -h 'EC: serve=' shots/*-logcat.txt || true
 echo "----- update lines -----"
 grep -h 'EC: ' shots/2-logcat.txt | head -20 || true
 
-fail=0
-grep -q 'EC: serve=assets' shots/1-logcat.txt || { echo "FAILED: first launch did not come from the APK copy"; fail=1; }
-grep -q '"canvas":true' shots/1-logcat.txt || { echo "FAILED: no canvas on the page"; fail=1; }
-grep -q '"three":true' shots/1-logcat.txt || { echo "FAILED: three.js did not load inside the WebView"; fail=1; }
-grep -q '"fb":true' shots/1-logcat.txt || { echo "FAILED: Firebase did not load inside the WebView"; fail=1; }
-grep -q 'EC: serve=live' shots/3-logcat.txt || { echo "FAILED: the app did not switch to the downloaded version on the next launch"; fail=1; }
-grep -q 'TESTV2' shots/3-logcat.txt || { echo "FAILED: the downloaded page is not the one on screen"; fail=1; }
-[ $fail -eq 0 ] || exit 1
-echo "OK: opens from the APK, three.js + Firebase load, and the server update is in use after reopen"
+echo "----- done, see tools/verify-shots.sh for the checks -----"

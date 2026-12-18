@@ -73,6 +73,9 @@ jobs:
         run: python3 tools/make_update_test.py
 
       - name: Run the app on an emulator
+        id: emulator
+        continue-on-error: true
+        timeout-minutes: 14
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -92,3 +95,7 @@ jobs:
           files: |
             shots/*.png
             shots/*.txt
+
+      - name: Check what the emulator run proved
+        if: always()
+        run: bash tools/verify-shots.sh

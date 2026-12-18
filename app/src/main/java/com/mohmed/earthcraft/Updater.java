@@ -116,14 +116,28 @@ final class Updater {
         }
     }
 
+    /** Told on the main thread when a newer copy is downloaded and ready to use. */
+    interface Listener { void onUpdateReady(String version); }
+
     static void checkAsync(final Context c) {
+        checkAsync(c, null);
+    }
+
+    static void checkAsync(final Context c, final Listener listener) {
         final Context app = c.getApplicationContext();
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
+                String ready = null;
                 try {
-                    check(app);
+                    ready = check(app);
                 } catch (Throwable e) {
                     Log.w(TAG, "EC: check failed " + e);
+                }
+                if (ready != null && listener != null) {
+                    final String v = ready;
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                        @Override public void run() { listener.onUpdateReady(v); }
+                    });
                 }
             }
         });
@@ -131,7 +145,8 @@ final class Updater {
         t.start();
     }
 
-    private static void check(Context c) {
+    /** Returns the version that is downloaded and ready to use, or null. */
+    private static String check(Context c) {
         final String base = base(c);
         final String current = activeVersion(c);
         prefs(c).edit().putLong(P_LAST_CHECK, System.currentTimeMillis()).apply();
@@ -167,19 +182,19 @@ final class Updater {
         }
         if (!remote.isEmpty() && remote.equals(current)) {
             Log.i(TAG, "EC: up to date " + remote);
-            return;
+            return null;
         }
 
         // 2) the page itself decides: compare its hash with the copy we run
         byte[] page = httpGet(base + "index.html?ts=" + System.currentTimeMillis(), 60000);
         if (page == null || page.length < 1000) {
             Log.i(TAG, "EC: hosting unreachable, keeping " + current);
-            return;
+            return null;
         }
         String hash = sha256(page);
         if (hash.equals(current)) {
             Log.i(TAG, "EC: up to date " + hash);
-            return;
+            return null;
         }
 
         // 3) use the manifest only when it describes exactly this page
@@ -196,8 +211,8 @@ final class Updater {
             try {
                 String pv = readText(new File(pendingDir(c), "version.txt")).trim();
                 if (pv.equals(hash)) {
-                    Log.i(TAG, "EC: " + hash + " already downloaded, waiting for next launch");
-                    return;
+                    Log.i(TAG, "EC: " + hash + " already downloaded and ready");
+                    return hash;
                 }
             } catch (Throwable ignored) { }
         }
@@ -207,7 +222,7 @@ final class Updater {
         deleteTree(tmp);
         if (!tmp.mkdirs()) {
             Log.w(TAG, "EC: cannot create download folder");
-            return;
+            return null;
         }
         for (String[] f : files) {
             String name = f[0];
@@ -218,12 +233,12 @@ final class Updater {
             if (data == null || data.length == 0) {
                 Log.w(TAG, "EC: download failed " + name + ", keeping " + current);
                 deleteTree(tmp);
-                return;
+                return null;
             }
             if (want != null && !want.isEmpty() && !want.equalsIgnoreCase(sha256(data))) {
                 Log.w(TAG, "EC: hash mismatch " + name + ", keeping " + current);
                 deleteTree(tmp);
-                return;
+                return null;
             }
             writeFile(new File(tmp, name), data);
         }
@@ -235,10 +250,11 @@ final class Updater {
             deleteTree(pending);
             if (!tmp.renameTo(pending)) {
                 Log.w(TAG, "EC: could not store update");
-                return;
+                return null;
             }
         }
-        Log.i(TAG, "EC: update " + hash + " ready, applies on next launch");
+        Log.i(TAG, "EC: update " + hash + " downloaded and ready");
+        return hash;
     }
 
     private static String safeName(String n) {

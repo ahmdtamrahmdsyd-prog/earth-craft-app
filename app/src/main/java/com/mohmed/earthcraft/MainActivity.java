@@ -47,6 +47,9 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermission;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final long startMs = System.currentTimeMillis();
+    /** The version the WebView is showing right now (the ?v= in its URL). */
+    private String servedVersion = "";
+    private long lastCheckMs = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -105,6 +108,8 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                // the document itself was read with no cache; everything it pulls after can cache again
+                view.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
                 Log.i(TAG, "EC: page finished " + url + " in " + (System.currentTimeMillis() - startMs) + "ms");
                 probe(3000);
                 probe(15000);
@@ -166,11 +171,67 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
-        String kind = Updater.activeKind(this);
-        Log.i(TAG, "EC: serve=" + kind + " version=" + Updater.activeVersion(this) + " base=" + Updater.base(this));
-        web.loadUrl(ORIGIN + "/" + kind + "/index.html");
+        servedVersion = Updater.activeVersion(this);
+        Log.i(TAG, "EC: serve=" + Updater.activeKind(this) + " version=" + servedVersion + " base=" + Updater.base(this));
+        loadGame();
+        checkForUpdate();
+    }
 
-        Updater.checkAsync(this);
+    /**
+     * Loads the game page with the version in the URL, and reads the document with no cache,
+     * so the WebView can never show an older copy than the one on disk.
+     */
+    private void loadGame() {
+        if (web == null) return;
+        String url = ORIGIN + "/" + Updater.activeKind(this) + "/index.html?v=" + servedVersion;
+        web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+        Log.i(TAG, "EC: loading " + url);
+        web.loadUrl(url);
+    }
+
+    private void checkForUpdate() {
+        lastCheckMs = System.currentTimeMillis();
+        Updater.checkAsync(this, new Updater.Listener() {
+            @Override public void onUpdateReady(String version) {
+                if (version == null || version.isEmpty() || version.equals(servedVersion)) return;
+                Log.i(TAG, "EC: newer copy ready " + version);
+                applyInThisSession(version);
+            }
+        });
+    }
+
+    /**
+     * Puts the downloaded copy in place and reloads, so an update shows up without closing the app.
+     * Only while the login page is on screen and untouched: a reload would clear what is typed
+     * or interrupt a game that is already running.
+     */
+    private void applyInThisSession(final String version) {
+        if (web == null) return;
+        web.evaluateJavascript(
+                "(function(){function vis(e){if(!e)return false;var s=getComputedStyle(e);" +
+                "return s.visibility!=='hidden'&&s.display!=='none'&&e.getBoundingClientRect().height>50}" +
+                "var g=document.getElementById('ecGate')||document.getElementById('ov');" +
+                "if(!vis(g))return 'busy';" +
+                "var i=document.querySelectorAll('#ecGate input');" +
+                "for(var k=0;k<i.length;k++){if(i[k].value&&i[k].value.length)return 'busy'}" +
+                "return 'gate'})()",
+                value -> {
+                    if (value != null && value.contains("gate")) {
+                        Updater.applyPending(MainActivity.this);
+                        servedVersion = Updater.activeVersion(MainActivity.this);
+                        Log.i(TAG, "EC: hot-applied " + servedVersion + ", reloading now");
+                        showCover();
+                        loadGame();
+                    } else {
+                        Log.i(TAG, "EC: update " + version + " waits for the next launch (page busy)");
+                    }
+                });
+    }
+
+    private void showCover() {
+        if (splash == null) return;
+        splash.setAlpha(1f);
+        splash.setVisibility(View.VISIBLE);
     }
 
     /** Hides the cover once the login page (or the menu) is really on screen. */
@@ -269,6 +330,8 @@ public class MainActivity extends Activity {
         super.onResume();
         hideSystemUi();
         if (web != null) web.onResume();
+        // back from the background: look for a newer copy again (at most every 3 minutes)
+        if (System.currentTimeMillis() - lastCheckMs > 180000) checkForUpdate();
     }
 
     @Override

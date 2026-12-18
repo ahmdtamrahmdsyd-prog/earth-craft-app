@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
     private final long startMs = System.currentTimeMillis();
     /** The version the WebView is showing right now (the ?v= in its URL). */
     private String servedVersion = "";
+    /** A downloaded version waiting to be switched on while the app is open. */
+    private String pendingHotVersion = "";
     private long lastCheckMs = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -180,7 +182,8 @@ public class MainActivity extends Activity {
             @Override public void onUpdateReady(String version) {
                 if (version == null || version.isEmpty() || version.equals(servedVersion)) return;
                 Log.i(TAG, "EC: newer copy ready " + version);
-                applyInThisSession(version);
+                pendingHotVersion = version;
+                tryHotApply(0);
             }
         });
     }
@@ -190,8 +193,9 @@ public class MainActivity extends Activity {
      * Only while the login page is on screen and untouched: a reload would clear what is typed
      * or interrupt a game that is already running.
      */
-    private void applyInThisSession(final String version) {
-        if (web == null) return;
+    private void tryHotApply(final int attempt) {
+        if (web == null || pendingHotVersion.isEmpty()) return;
+        if (pendingHotVersion.equals(servedVersion)) { pendingHotVersion = ""; return; }
         web.evaluateJavascript(
                 "(function(){function vis(e){if(!e)return false;var s=getComputedStyle(e);" +
                 "return s.visibility!=='hidden'&&s.display!=='none'&&e.getBoundingClientRect().height>50}" +
@@ -204,10 +208,17 @@ public class MainActivity extends Activity {
                     if (value != null && value.contains("gate")) {
                         Updater.applyPending(MainActivity.this);
                         servedVersion = Updater.activeVersion(MainActivity.this);
+                        pendingHotVersion = "";
                         Log.i(TAG, "EC: hot-applied " + servedVersion + ", reloading now");
                         loadGame();
+                    } else if (attempt < 24) {
+                        // the page may still be loading, or the player is mid-typing / in the game:
+                        // look again shortly, up to about 40 seconds
+                        handler.postDelayed(new Runnable() {
+                            @Override public void run() { tryHotApply(attempt + 1); }
+                        }, 1700);
                     } else {
-                        Log.i(TAG, "EC: update " + version + " waits for the next launch (page busy)");
+                        Log.i(TAG, "EC: update " + pendingHotVersion + " waits for the next launch (page busy)");
                     }
                 });
     }
@@ -223,6 +234,9 @@ public class MainActivity extends Activity {
                 value -> {
                     if (value != null && value.contains("yes")) {
                         Log.i(TAG, "EC: page visible after " + (System.currentTimeMillis() - startMs) + "ms");
+                        if (!pendingHotVersion.isEmpty() && !pendingHotVersion.equals(servedVersion)) {
+                            tryHotApply(0);
+                        }
                     } else if (attempt < 40) {
                         handler.postDelayed(new Runnable() {
                             @Override public void run() { logWhenVisible(attempt + 1); }

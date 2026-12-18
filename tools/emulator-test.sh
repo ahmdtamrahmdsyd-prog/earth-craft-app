@@ -28,7 +28,7 @@ timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/1-logcat.txt |
 adb shell am force-stop com.mohmed.earthcraft
 adb logcat -c
 adb shell am start -n com.mohmed.earthcraft/.MainActivity -e ec_base http://10.0.2.2:8080/
-sleep 32
+sleep 40
 timeout 60 adb exec-out screencap -p > shots/2-download-run.png || true
 timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/2-logcat.txt || true
 adb shell am force-stop com.mohmed.earthcraft
@@ -36,7 +36,7 @@ sleep 3
 
 adb logcat -c
 adb shell am start -n com.mohmed.earthcraft/.MainActivity -e ec_base http://10.0.2.2:8080/
-sleep 32
+sleep 40
 timeout 60 adb exec-out screencap -p > shots/3-after-update.png || true
 timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/3-logcat.txt || true
 

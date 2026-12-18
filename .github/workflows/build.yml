@@ -96,6 +96,14 @@ jobs:
             shots/*.png
             shots/*.txt
 
+      - name: Keep this run's screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ github.run_id }}
+          path: shots/
+          if-no-files-found: ignore
+
       - name: Check what the emulator run proved
         if: always()
         run: bash tools/verify-shots.sh

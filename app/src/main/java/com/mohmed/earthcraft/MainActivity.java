@@ -1,0 +1,239 @@
+package com.mohmed.earthcraft;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.webkit.WebViewAssetLoader;
+
+/**
+ * Earth Craft in a WebView that serves the game from inside the APK
+ * (https://appassets.androidplatform.net) instead of loading it from a website,
+ * so it opens instantly and works without a connection.
+ */
+public class MainActivity extends Activity {
+
+    static final String TAG = "ECAPP";
+    static final String ORIGIN = "https://appassets.androidplatform.net";
+
+    private static final int REQ_MIC = 4711;
+
+    private WebView web;
+    private PermissionRequest pendingWebPermission;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final long startMs = System.currentTimeMillis();
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
+        hideSystemUi();
+
+        Updater.setBaseFromIntent(this, getIntent());
+        Updater.applyPending(this);
+        // the asset loader refuses a folder that does not exist yet
+        Updater.liveDir(this).mkdirs();
+
+        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/live/", new WebViewAssetLoader.InternalStoragePathHandler(this, Updater.liveDir(this)))
+                .build();
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#050B1B"));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return loader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String url = request.getUrl().toString();
+                if (url.startsWith(ORIGIN)) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+                } catch (Throwable ignored) { }
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                Log.i(TAG, "EC: page finished " + url + " in " + (System.currentTimeMillis() - startMs) + "ms");
+                probe(3000);
+                probe(15000);
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                Log.i(TAG, "ECWEB " + m.message() + " @" + m.lineNumber());
+                return true;
+            }
+
+            /**
+             * The game asks for the microphone only when its voice room starts.
+             * Nothing is requested at launch; a refusal just leaves voice off.
+             */
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                boolean wantsAudio = false;
+                for (String r : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsAudio = true;
+                }
+                if (!wantsAudio) {
+                    Log.i(TAG, "EC: permission denied (not audio)");
+                    request.deny();
+                    return;
+                }
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                        == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    return;
+                }
+                if (pendingWebPermission != null) pendingWebPermission.deny();
+                pendingWebPermission = request;
+                Log.i(TAG, "EC: asking for the mic");
+                ActivityCompat.requestPermissions(MainActivity.this,
+                        new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            }
+        });
+
+        setContentView(web);
+
+        String kind = Updater.activeKind(this);
+        Log.i(TAG, "EC: serve=" + kind + " version=" + Updater.activeVersion(this) + " base=" + Updater.base(this));
+        web.loadUrl(ORIGIN + "/" + kind + "/index.html");
+
+        Updater.checkAsync(this);
+    }
+
+    /** Logs what the page really has: canvas, three.js, firebase, the login gate. */
+    private void probe(long delayMs) {
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (web == null) return;
+                web.evaluateJavascript(
+                        "(function(){try{return JSON.stringify({" +
+                        "t:document.title," +
+                        "canvas:!!document.querySelector('canvas')," +
+                        "three:(typeof THREE!=='undefined')," +
+                        "fb:(typeof firebase!=='undefined')," +
+                        "gate:(document.getElementById('ov')?document.getElementById('ov').innerText.replace(/\\s+/g,' ').slice(0,60):'')," +
+                        "w:innerWidth,h:innerHeight})}catch(e){return 'ERR '+e}})()",
+                        value -> Log.i(TAG, "EC: state " + value));
+            }
+        }, delayMs);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_MIC) {
+            PermissionRequest req = pendingWebPermission;
+            pendingWebPermission = null;
+            if (req != null) {
+                if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    Log.i(TAG, "EC: mic allowed");
+                    req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    Log.i(TAG, "EC: mic refused, game continues without voice");
+                    req.deny();
+                }
+            }
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    private void hideSystemUi() {
+        View d = getWindow().getDecorView();
+        d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+
+    @Override
+    public void onBackPressed() {
+        // The game keeps a history entry for every window it opens, so back closes it.
+        if (web != null && web.canGoBack()) {
+            web.evaluateJavascript("history.back()", null);
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        hideSystemUi();
+        if (web != null) web.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null) web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        if (web != null) {
+            web.loadUrl("about:blank");
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+}

@@ -41,7 +41,6 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 4711;
 
     private WebView web;
-    private FrameLayout splash;
     private PermissionRequest pendingWebPermission;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final long startMs = System.currentTimeMillis();
@@ -111,7 +110,7 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "EC: page finished " + url + " in " + (System.currentTimeMillis() - startMs) + "ms");
                 probe(3000);
                 probe(15000);
-                waitForPage(0);
+                logWhenVisible(0);
             }
         });
 
@@ -150,18 +149,10 @@ public class MainActivity extends Activity {
             }
         });
 
-        // dark cover with the game's logo: the player never sees a white/blue flash or
-        // the 3D menu before the login page is actually on screen
-        // plain dark panel in the game's own colour: no big logo to sit through,
-        // it is only there so the 3D menu never shows before the login page
-        splash = new FrameLayout(this);
-        splash.setBackgroundColor(Color.parseColor("#050B1B"));
-
+        // No launch screen of our own: the game page is the first thing drawn.
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#050B1B"));
         root.addView(web, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        root.addView(splash, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
@@ -214,7 +205,6 @@ public class MainActivity extends Activity {
                         Updater.applyPending(MainActivity.this);
                         servedVersion = Updater.activeVersion(MainActivity.this);
                         Log.i(TAG, "EC: hot-applied " + servedVersion + ", reloading now");
-                        showCover();
                         loadGame();
                     } else {
                         Log.i(TAG, "EC: update " + version + " waits for the next launch (page busy)");
@@ -222,16 +212,9 @@ public class MainActivity extends Activity {
                 });
     }
 
-    private void showCover() {
-        if (splash == null) return;
-        splash.setAlpha(1f);
-        splash.setVisibility(View.VISIBLE);
-    }
-
-    /** Hides the cover once the login page (or the menu) is really on screen. */
-    private void waitForPage(final int attempt) {
-        if (web == null || splash == null) return;
-        if (splash.getVisibility() != View.VISIBLE) return;
+    /** Logs the moment the login page (or the menu) is really on screen. */
+    private void logWhenVisible(final int attempt) {
+        if (web == null) return;
         web.evaluateJavascript(
                 "(function(){function vis(e){if(!e)return false;var s=getComputedStyle(e);" +
                 "return s.visibility!=='hidden'&&s.display!=='none'&&e.getBoundingClientRect().height>50}" +
@@ -240,18 +223,12 @@ public class MainActivity extends Activity {
                 value -> {
                     if (value != null && value.contains("yes")) {
                         Log.i(TAG, "EC: page visible after " + (System.currentTimeMillis() - startMs) + "ms");
-                        splash.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
-                            @Override public void run() {
-                                if (splash != null) splash.setVisibility(View.GONE);
-                            }
-                        }).start();
                     } else if (attempt < 40) {
                         handler.postDelayed(new Runnable() {
-                            @Override public void run() { waitForPage(attempt + 1); }
+                            @Override public void run() { logWhenVisible(attempt + 1); }
                         }, 250);
                     } else {
-                        Log.i(TAG, "EC: page did not report itself, dropping the cover");
-                        splash.setVisibility(View.GONE);
+                        Log.i(TAG, "EC: page never reported itself visible");
                     }
                 });
     }

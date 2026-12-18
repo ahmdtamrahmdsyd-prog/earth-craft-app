@@ -10,6 +10,8 @@ check '"three":true'     shots/1-logcat.txt "three.js did not load inside the We
 check '"fb":true'        shots/1-logcat.txt "Firebase did not load inside the WebView"
 check 'EC: serve=live'   shots/3-logcat.txt "did not switch to the downloaded version on the next launch"
 check 'TESTV2'           shots/3-logcat.txt "the page on screen is not the downloaded one"
+[ -s shots/4-keyboard-open.png ] || { echo "FAILED: no screenshot with the keyboard open"; fail=1; }
+[ -s shots/5-keyboard-closed.png ] || { echo "FAILED: no screenshot with the keyboard closed"; fail=1; }
 [ -s shots/1-open-from-apk.png ] || { echo "FAILED: no screenshot from launch 1"; fail=1; }
 [ -s shots/3-after-update.png ] || { echo "FAILED: no screenshot after the update"; fail=1; }
 grep -h 'EC: serve=' shots/*-logcat.txt || true

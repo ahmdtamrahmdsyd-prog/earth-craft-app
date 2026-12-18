@@ -6,6 +6,10 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -39,6 +43,7 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 4711;
 
     private WebView web;
+    private View splash;
     private PermissionRequest pendingWebPermission;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final long startMs = System.currentTimeMillis();
@@ -103,6 +108,7 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "EC: page finished " + url + " in " + (System.currentTimeMillis() - startMs) + "ms");
                 probe(3000);
                 probe(15000);
+                waitForPage(0);
             }
         });
 
@@ -141,13 +147,57 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(web);
+        // dark cover with the game's logo: the player never sees a white/blue flash or
+        // the 3D menu before the login page is actually on screen
+        splash = new FrameLayout(this);
+        splash.setBackgroundColor(Color.parseColor("#050B1B"));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        int size = (int) (getResources().getDisplayMetrics().density * 128);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size);
+        lp.gravity = Gravity.CENTER;
+        splash.addView(logo, lp);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#050B1B"));
+        root.addView(web, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(splash, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
 
         String kind = Updater.activeKind(this);
         Log.i(TAG, "EC: serve=" + kind + " version=" + Updater.activeVersion(this) + " base=" + Updater.base(this));
         web.loadUrl(ORIGIN + "/" + kind + "/index.html");
 
         Updater.checkAsync(this);
+    }
+
+    /** Hides the cover once the login page (or the menu) is really on screen. */
+    private void waitForPage(final int attempt) {
+        if (web == null || splash == null) return;
+        if (splash.getVisibility() != View.VISIBLE) return;
+        web.evaluateJavascript(
+                "(function(){var o=document.getElementById('ov');" +
+                "if(!o)return 'no';var s=getComputedStyle(o);" +
+                "return (s.visibility!=='hidden'&&s.display!=='none'&&o.getBoundingClientRect().height>50)?'yes':'no'})()",
+                value -> {
+                    if (value != null && value.contains("yes")) {
+                        Log.i(TAG, "EC: page visible after " + (System.currentTimeMillis() - startMs) + "ms");
+                        splash.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
+                            @Override public void run() {
+                                if (splash != null) splash.setVisibility(View.GONE);
+                            }
+                        }).start();
+                    } else if (attempt < 40) {
+                        handler.postDelayed(new Runnable() {
+                            @Override public void run() { waitForPage(attempt + 1); }
+                        }, 250);
+                    } else {
+                        Log.i(TAG, "EC: page did not report itself, dropping the cover");
+                        splash.setVisibility(View.GONE);
+                    }
+                });
     }
 
     /** Logs what the page really has: canvas, three.js, firebase, the login gate. */

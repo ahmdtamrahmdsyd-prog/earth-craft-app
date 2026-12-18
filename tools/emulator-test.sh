@@ -43,4 +43,20 @@ grep -h 'EC: serve=' shots/*-logcat.txt || true
 echo "----- update lines -----"
 grep -h 'EC: ' shots/2-logcat.txt | head -20 || true
 
+# 4) the login page with the keyboard open and closed: no gap may show
+adb shell am force-stop com.mohmed.earthcraft
+adb logcat -c
+adb shell am start -n com.mohmed.earthcraft/.MainActivity
+sleep 25
+adb shell settings put secure show_ime_with_hard_keyboard 1 || true
+timeout 20 adb shell input tap 840 450 || true
+sleep 3
+timeout 20 adb shell input text ecapp || true
+sleep 5
+timeout 60 adb exec-out screencap -p > shots/4-keyboard-open.png || true
+timeout 20 adb shell input keyevent 4 || true
+sleep 3
+timeout 60 adb exec-out screencap -p > shots/5-keyboard-closed.png || true
+timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB' > shots/4-logcat.txt || true
+
 echo "----- done, see tools/verify-shots.sh for the checks -----"

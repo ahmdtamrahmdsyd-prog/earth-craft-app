@@ -70,4 +70,24 @@ timeout 20 adb shell input swipe 360 1200 360 300 300 || true
 sleep 6
 timeout 60 adb exec-out screencap -p > shots/6-launcher.png || true
 
+# 7) create an account from the login page: the menu must show, with the account
+#    badge fully inside the screen (it used to sit on the edge)
+adb shell am force-stop com.mohmed.earthcraft
+adb logcat -c
+adb shell am start -n com.mohmed.earthcraft/.MainActivity
+sleep 30
+STAMP=$(date +%s)
+timeout 20 adb shell input tap 1020 345 || true
+sleep 2
+timeout 20 adb shell input text "ecauto$STAMP" || true
+sleep 2
+timeout 20 adb shell input tap 525 345 || true
+sleep 2
+timeout 20 adb shell input text "ecpass123" || true
+sleep 2
+timeout 20 adb shell input tap 800 528 || true
+sleep 20
+timeout 60 adb exec-out screencap -p > shots/7-after-signup.png || true
+timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|AndroidRuntime|FATAL' > shots/7-logcat.txt || true
+
 echo "----- done, see tools/verify-shots.sh for the checks -----"

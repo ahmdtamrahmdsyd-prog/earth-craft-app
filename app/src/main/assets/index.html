@@ -1080,6 +1080,8 @@ T.addEventListener=function(type,fn,opt){
 <script>
 (function(){
   const splash=document.getElementById('startupSplash');
+  var fast=false;try{fast=sessionStorage.getItem('ecFastBoot')==='1';if(fast)sessionStorage.removeItem('ecFastBoot')}catch(e){}
+  if(fast){splash.remove();return}
   window.addEventListener('load',function(){
     window.setTimeout(function(){
       splash.classList.add('is-hidden');
@@ -8909,7 +8911,7 @@ function openWin(){if(win||!ses())return;var a=ses();
  refreshAv(phGet(a.u));
  ukey(a.u).then(getAcc).then(function(acc){if(acc&&acc.photo){phSet(a.u,acc.photo);refreshAv(acc.photo)}if(acc&&acc.created){try{var sn=win.querySelector('#ecWSince');if(sn)var _ecSince=function(){var _l=(window.ecLang&&window.ecLang.get()==='en')?'en-GB':'ar-EG';return 'عضو منذ '+new Date(acc.created).toLocaleDateString(_l,{year:'numeric',month:'long',day:'numeric'})};sn.textContent=_ecSince();window.__ecSinceFmt=_ecSince}catch(e){}}}).catch(function(){});
  win.querySelector('#ecWClose').addEventListener('click',closeWin);
- win.querySelector('#ecWOut').addEventListener('click',function(){stopSync();clearSes();location.reload()});
+ win.querySelector('#ecWOut').addEventListener('click',function(){stopSync();clearSes();ecAfterLogout()});
  win.querySelector('#ecWLoc').addEventListener('click',function(){
   form.innerHTML='<div class="cfm">هيتمسح عالمك المحفوظ على الجهاز فقط (بلوكات، ديكور، مكانك، نقاطك المحلية). عالم الأونلاين مش هيتلمس خالص.</div><div class="row2"><button id="ecLocOk" class="dng">تأكيد المسح</button><button id="ecLocNo">إلغاء</button></div>';
   try{form.scrollIntoView({block:'nearest'})}catch(e){}
@@ -9027,15 +9029,22 @@ function ecBanCheck(){try{if(window.__ecBan===false)return;var u=ecBanName();if(
 setInterval(ecBanCheck,20000);setTimeout(ecBanCheck,1200);try{document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')ecBanCheck()});window.addEventListener('focus',ecBanCheck);window.addEventListener('online',ecBanCheck)}catch(e){}
 try{if(window.__ecBan!==false&&ecBanFlag()){if(document.body)ecBanMount();else document.addEventListener('DOMContentLoaded',ecBanMount)}}catch(e){}
 function dismissGate(){gated=false;try{var _a=ses();if(_a)ecBanWatch(_a.u)}catch(e){}setTimeout(ecNagCheck,3500);if(ov){ov.style.opacity='0';setTimeout(function(){if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);ov=null},600)}mountCircle();startSync()}
+function ecAfterLogout(){
+ try{closeWin()}catch(e){}
+ try{if(typeof circle!=='undefined'&&circle&&circle.parentNode)circle.parentNode.removeChild(circle)}catch(e){}
+ try{if(typeof circle!=='undefined')circle=null}catch(e){}
+ try{if(typeof showMainMenu==='function')showMainMenu()}catch(e){}
+ try{buildGate();var el=document.getElementById('ecGate');if(el&&!el.classList.contains('in')){setTimeout(function(){try{el.classList.add('in')}catch(e){}},30)}}catch(e){try{location.reload()}catch(e2){}}
+}
 function enterAccount(acc,uk,isNew){
  setSes(acc.u);
  var curPid='';try{curPid=ecPidRead()||''}catch(e){}
  var needReload=false,chain=Promise.resolve();
- if(acc.pid&&acc.pid!==curPid){needReload=true;chain=chain.then(function(){try{return ecPidWrite(acc.pid)}catch(e){}})}
- try{if(acc.oid&&localStorage.getItem('earthCraftShieldOwnerId')!==acc.oid){localStorage.setItem('earthCraftShieldOwnerId',acc.oid);needReload=true}}catch(e){}
+ if(acc.pid&&acc.pid!==curPid){chain=chain.then(function(){try{return ecPidWrite(acc.pid)}catch(e){}})}
+ try{if(acc.oid&&localStorage.getItem('earthCraftShieldOwnerId')!==acc.oid){localStorage.setItem('earthCraftShieldOwnerId',acc.oid)}}catch(e){}
  chain=chain.then(function(){return api('accountSaves/'+uk).catch(function(){return null})}).then(function(sv){
   if(sv&&applySnapshot(sv))needReload=true;
-  if(needReload){try{location.reload()}catch(e){}return}
+  if(needReload){try{sessionStorage.setItem('ecFastBoot','1')}catch(e){};try{location.reload()}catch(e){}return}
   dismissGate()});
  return chain}
 function buildGate(){
@@ -11639,4 +11648,6 @@ html body #ecGate[role="dialog"] .ecn .ecgs{min-height:14px!important;margin-top
 }
 </style>
 
+
+html body #ecAcct{left:max(24px,env(safe-area-inset-left))!important;right:auto!important;top:max(24px,env(safe-area-inset-top))!important;width:clamp(38px,10vh,50px)!important;height:clamp(38px,10vh,50px)!important;box-sizing:border-box!important}
 </body></html>

@@ -7,10 +7,10 @@ set -x
 mkdir -p shots
 
 adb wait-for-device
-adb shell wm size 720x1612
-adb shell wm density 320
+timeout 60 adb shell wm size 720x1612
+timeout 60 adb shell wm density 320
 adb shell settings put global window_animation_scale 0 || true
-adb install -r out/EARTH-CRAFT.apk
+timeout 240 adb install -r out/EARTH-CRAFT.apk || { echo "FAILED: install"; exit 1; }
 
 ( cd update-server && nohup python3 -m http.server 8080 >/tmp/httpd.log 2>&1 & )
 sleep 2
@@ -19,24 +19,24 @@ curl -sS http://127.0.0.1:8080/version.json | head -5
 adb shell am force-stop com.mohmed.earthcraft
 adb logcat -c
 adb shell am start -W -n com.mohmed.earthcraft/.MainActivity
-sleep 45
-adb exec-out screencap -p > shots/1-open-from-apk.png
-adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/1-logcat.txt || true
+sleep 35
+timeout 60 adb exec-out screencap -p > shots/1-open-from-apk.png || true
+timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/1-logcat.txt || true
 
 adb shell am force-stop com.mohmed.earthcraft
 adb logcat -c
 adb shell am start -n com.mohmed.earthcraft/.MainActivity -e ec_base http://10.0.2.2:8080/
-sleep 40
-adb exec-out screencap -p > shots/2-download-run.png
-adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/2-logcat.txt || true
+sleep 32
+timeout 60 adb exec-out screencap -p > shots/2-download-run.png || true
+timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/2-logcat.txt || true
 adb shell am force-stop com.mohmed.earthcraft
 sleep 3
 
 adb logcat -c
 adb shell am start -n com.mohmed.earthcraft/.MainActivity -e ec_base http://10.0.2.2:8080/
-sleep 40
-adb exec-out screencap -p > shots/3-after-update.png
-adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/3-logcat.txt || true
+sleep 32
+timeout 60 adb exec-out screencap -p > shots/3-after-update.png || true
+timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|chromium' > shots/3-logcat.txt || true
 
 echo "----- what each launch served -----"
 grep -h 'EC: serve=' shots/*-logcat.txt || true

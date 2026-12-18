@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 4711;
 
     private WebView web;
-    /** The game's own loading picture, on screen until the login page is ready. */
+    /** Icon on a dark panel, on screen until the login page is ready. */
     private FrameLayout launch;
     private PermissionRequest pendingWebPermission;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -154,15 +154,16 @@ public class MainActivity extends Activity {
             }
         });
 
-        // The launch screen is the game's own loading picture: it is there from the first
-        // frame and fades away the moment the login page is really on screen.
+        // The usual launch screen: the app icon on the game's dark colour, until the
+        // login page is really on screen. No extra delay, nothing to sit through.
         launch = new FrameLayout(this);
         launch.setBackgroundColor(Color.parseColor("#050B1B"));
         ImageView art = new ImageView(this);
-        art.setImageResource(R.drawable.launch_art);
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        launch.addView(art, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        art.setImageResource(R.mipmap.ic_launcher);
+        int iconSize = (int) (getResources().getDisplayMetrics().density * 128);
+        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(iconSize, iconSize);
+        iconLp.gravity = android.view.Gravity.CENTER;
+        launch.addView(art, iconLp);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#050B1B"));

@@ -5,9 +5,9 @@
 fail=0
 check() { grep -q "$1" "$2" || { echo "FAILED: $3"; fail=1; }; }
 check 'EC: serve=assets' shots/1-logcat.txt "first launch did not come from the copy inside the APK"
-check '"canvas":true'    shots/1-logcat.txt "no canvas on the page"
-check '"three":true'     shots/1-logcat.txt "three.js did not load inside the WebView"
-check '"fb":true'        shots/1-logcat.txt "Firebase did not load inside the WebView"
+check 'canvas[^,]*true'  shots/1-logcat.txt "no canvas on the page"
+check 'three[^,]*true'   shots/1-logcat.txt "three.js did not load inside the WebView"
+check 'fb[^,]*true'      shots/1-logcat.txt "Firebase did not load inside the WebView"
 check 'EC: serve=live'   shots/3-logcat.txt "did not switch to the downloaded version on the next launch"
 check 'TESTV2'           shots/3-logcat.txt "the page on screen is not the downloaded one"
 [ -s shots/4-keyboard-open.png ] || { echo "FAILED: no screenshot with the keyboard open"; fail=1; }

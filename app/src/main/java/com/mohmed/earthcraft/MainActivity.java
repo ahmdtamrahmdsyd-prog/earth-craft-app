@@ -178,9 +178,10 @@ public class MainActivity extends Activity {
         if (web == null || splash == null) return;
         if (splash.getVisibility() != View.VISIBLE) return;
         web.evaluateJavascript(
-                "(function(){var o=document.getElementById('ov');" +
-                "if(!o)return 'no';var s=getComputedStyle(o);" +
-                "return (s.visibility!=='hidden'&&s.display!=='none'&&o.getBoundingClientRect().height>50)?'yes':'no'})()",
+                "(function(){function vis(e){if(!e)return false;var s=getComputedStyle(e);" +
+                "return s.visibility!=='hidden'&&s.display!=='none'&&e.getBoundingClientRect().height>50}" +
+                "var g=document.getElementById('ecGate');if(vis(g))return 'yes';" +
+                "var o=document.getElementById('ov');if(vis(o))return 'yes';return 'no'})()",
                 value -> {
                     if (value != null && value.contains("yes")) {
                         Log.i(TAG, "EC: page visible after " + (System.currentTimeMillis() - startMs) + "ms");

@@ -59,4 +59,13 @@ sleep 3
 timeout 60 adb exec-out screencap -p > shots/5-keyboard-closed.png || true
 timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB' > shots/4-logcat.txt || true
 
+# 6) the app icon as the launcher shows it
+adb shell am force-stop com.mohmed.earthcraft
+timeout 20 adb shell input keyevent KEYCODE_HOME || true
+sleep 5
+timeout 60 adb exec-out screencap -p > shots/6-home.png || true
+timeout 20 adb shell input swipe 360 1200 360 300 300 || true
+sleep 6
+timeout 60 adb exec-out screencap -p > shots/6-launcher.png || true
+
 echo "----- done, see tools/verify-shots.sh for the checks -----"

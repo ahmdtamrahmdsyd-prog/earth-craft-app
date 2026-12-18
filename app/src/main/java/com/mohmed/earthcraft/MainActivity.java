@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 4711;
 
     private WebView web;
-    private View splash;
+    private FrameLayout splash;
     private PermissionRequest pendingWebPermission;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final long startMs = System.currentTimeMillis();

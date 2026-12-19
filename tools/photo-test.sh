@@ -91,8 +91,8 @@ if tap_text "تغيير الصورة" ui-account-tap; then
 else
   # uiautomator cannot see inside the WebView, so try the picture button's place on the
   # card: the avatar block with the camera button sits at the top of the account card.
-  for xy in "380 120" "470 120" "560 120" "650 120" "380 180" "470 180" "560 180" \
-            "650 180" "380 240" "470 240" "560 240" "650 240" "380 300" "470 300"; do
+  # the camera button on the profile card, read off 2-account.png (1604x716)
+  for xy in "1452 378" "1450 390" "1460 370" "1440 380" "1452 360"; do
     alive || { echo "the emulator is gone, stopping"; break; }
     adb shell input tap $xy
     sleep 3

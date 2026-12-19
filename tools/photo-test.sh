@@ -60,13 +60,14 @@ dump ui-account
 if ! grep -q 'تغيير الصورة' "$SHOTS/ui-account.xml" 2>/dev/null; then
   echo "not signed in yet (or the page is not visible to uiautomator), creating an account"
   STAMP=$(date +%s)
+  PASS="ecp$STAMP"
   timeout 20 adb shell input tap 1150 330 || true
   sleep 2
   timeout 20 adb shell input text "@ecpic$STAMP" || true
   sleep 1
   timeout 20 adb shell input keyevent 61 || true
   sleep 1
-  timeout 20 adb shell input text "ecpass123" || true
+  timeout 20 adb shell input text "$PASS" || true
   sleep 1
   # ENTER alone did not submit the form in an earlier run; close the keyboard and
   # press the page's own green button instead
@@ -89,7 +90,8 @@ if tap_text "تغيير الصورة" ui-account-tap; then
 else
   # uiautomator cannot see inside the WebView, so try the picture button's place on the
   # card: the avatar block with the camera button sits at the top of the account card.
-  for xy in "470 150" "560 150" "470 210" "560 210" "650 150" "650 210"; do
+  for xy in "380 120" "470 120" "560 120" "650 120" "380 180" "470 180" "560 180" \
+            "650 180" "380 240" "470 240" "560 240" "650 240" "380 300" "470 300"; do
     adb shell input tap $xy
     sleep 3
     if ! focus | grep -q com.mohmed.earthcraft; then

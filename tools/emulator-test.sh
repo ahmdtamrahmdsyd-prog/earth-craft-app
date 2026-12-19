@@ -77,16 +77,17 @@ adb logcat -c
 adb shell am start -n com.mohmed.earthcraft/.MainActivity
 sleep 30
 STAMP=$(date +%s)
-timeout 20 adb shell input tap 1020 345 || true
+timeout 60 adb exec-out screencap -p > shots/7-before-signup.png || true
+timeout 20 adb shell input tap 1150 290 || true
 sleep 2
 timeout 20 adb shell input text "ecauto$STAMP" || true
-sleep 2
-timeout 20 adb shell input tap 525 345 || true
-sleep 2
+sleep 1
+timeout 20 adb shell input keyevent 61 || true
+sleep 1
 timeout 20 adb shell input text "ecpass123" || true
-sleep 2
-timeout 20 adb shell input tap 800 528 || true
-sleep 20
+sleep 1
+timeout 20 adb shell input keyevent 66 || true
+sleep 25
 timeout 60 adb exec-out screencap -p > shots/7-after-signup.png || true
 timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|AndroidRuntime|FATAL' > shots/7-logcat.txt || true
 

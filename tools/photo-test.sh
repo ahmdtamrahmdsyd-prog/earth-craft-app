@@ -120,8 +120,25 @@ shot 3-picker
 dump ui-picker
 focus
 
-if ! tap_tile ui-picker; then
-  echo "FAILED: nothing to tap in the picker (see $SHOTS/ui-picker.xml)"
+# uiautomator's dumper crashes on the photo picker, so the tile is tapped where the
+# screenshot shows it: the first picture in "Recent", bottom-left on a 1604x716 screen
+picked=""
+if tap_tile ui-picker; then
+  picked="1"
+else
+  for xy in "123 575" "120 560" "150 600" "123 500"; do
+    alive || { echo "the emulator is gone, stopping"; break; }
+    adb shell input tap $xy
+    sleep 4
+    if ! focus | grep -q PhotoPicker; then
+      echo "the picker closed after tapping $xy"
+      picked="1"
+      break
+    fi
+  done
+fi
+if [ -z "$picked" ]; then
+  echo "FAILED: the picture tile was not tapped (see $SHOTS/3-picker.png)"
   timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|AndroidRuntime|FATAL' > "$SHOTS/photo-logcat.txt" || true
   exit 0
 fi

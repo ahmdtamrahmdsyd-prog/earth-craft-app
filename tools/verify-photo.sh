@@ -19,8 +19,8 @@ grep -q 'EC: picture back [0-9]* uri(s).*bytes=[1-9]' shots-photo/photo-logcat.t
 [ -s shots-photo/3-picker.png ] || { echo "FAILED: no screenshot of the picker"; fail=1; }
 [ -s shots-photo/4-after-pick.png ] || { echo "FAILED: no screenshot after picking"; fail=1; }
 
-if grep -q 'FATAL EXCEPTION' shots-photo/photo-logcat.txt 2>/dev/null; then
-  echo "FAILED: the app crashed"; grep -A3 'FATAL EXCEPTION' shots-photo/photo-logcat.txt | head -20; fail=1
+if grep -q 'Process: com.mohmed.earthcraft' shots-photo/photo-logcat.txt 2>/dev/null; then
+  echo "FAILED: the app crashed"; grep -A5 'Process: com.mohmed.earthcraft' shots-photo/photo-logcat.txt | head -20; fail=1
 fi
 
 grep -h 'EC: picture' shots-photo/photo-logcat.txt || true

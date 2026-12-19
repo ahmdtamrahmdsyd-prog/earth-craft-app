@@ -9,6 +9,7 @@ mkdir -p "$SHOTS"
 shot() { timeout 60 adb exec-out screencap -p > "$SHOTS/$1.png" || true; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$SHOTS/$1.xml" >/dev/null 2>&1; }
 focus() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true; }
+alive() { adb get-state 2>/dev/null | grep -q device; }
 
 tap_text() { # tap_text "<label>" <dump-name>
   dump "$2"
@@ -92,13 +93,18 @@ else
   # card: the avatar block with the camera button sits at the top of the account card.
   for xy in "380 120" "470 120" "560 120" "650 120" "380 180" "470 180" "560 180" \
             "650 180" "380 240" "470 240" "560 240" "650 240" "380 300" "470 300"; do
+    alive || { echo "the emulator is gone, stopping"; break; }
     adb shell input tap $xy
     sleep 3
-    if ! focus | grep -q com.mohmed.earthcraft; then
-      echo "the picker opened after tapping $xy"
-      opened="1"
-      break
-    fi
+    now=$(focus)
+    echo "after $xy: $now"
+    case "$now" in
+      *com.mohmed.earthcraft*) ;;
+      *media*|*picker*|*Picker*|*documentsui*|*DocumentsUI*)
+        echo "the picker opened after tapping $xy"
+        opened="1"
+        break ;;
+    esac
   done
 fi
 

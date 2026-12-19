@@ -123,9 +123,8 @@ focus
 # uiautomator's dumper crashes on the photo picker, so the tile is tapped where the
 # screenshot shows it: the first picture in "Recent", bottom-left on a 1604x716 screen
 picked=""
-if tap_tile ui-picker; then
-  picked="1"
-else
+# the dump's first "big clickable image" is the ✕ close button, so it is not used here
+if true; then
   for xy in "123 575" "120 560" "150 600" "123 500"; do
     alive || { echo "the emulator is gone, stopping"; break; }
     adb shell input tap $xy

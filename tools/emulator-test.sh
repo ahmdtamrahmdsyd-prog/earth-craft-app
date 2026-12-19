@@ -80,7 +80,7 @@ STAMP=$(date +%s)
 timeout 60 adb exec-out screencap -p > shots/7-before-signup.png || true
 timeout 20 adb shell input tap 1150 290 || true
 sleep 2
-timeout 20 adb shell input text "ecauto$STAMP" || true
+timeout 20 adb shell input text "@ecauto$STAMP" || true
 sleep 1
 timeout 20 adb shell input keyevent 61 || true
 sleep 1

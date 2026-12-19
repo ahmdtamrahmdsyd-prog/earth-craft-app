@@ -1116,6 +1116,7 @@ T.addEventListener=function(type,fn,opt){
     <div id="characterView" class="selection-view"><div id="characterGrid" role="listbox" aria-label="الشخصيات المتاحة"></div></div>
     <footer class="character-foot"><span id="characterChosen">الشخصية المختارة</span><button id="characterBack" class="menu-btn" type="button">✓ تم — رجوع للقائمة</button></footer>
   </section>
+  <script>try{document.getElementById('characterPanel').style.display='none'}catch(e){}</script>
   <section id="onlinePanel" class="menu-panel ecOnPro">
     <header class="panel-heading ecSetHead"><div class="ecSetHeadTxt"><small>لعب جماعي</small><h2 class="settings-title">🌐 عالم أونلاين</h2><p id="onlineSub">أنشئ عالم جديد أو ادخل عالم أصحابك بالكود</p></div><button id="onlinePanelClose" class="panel-close" type="button" aria-label="إغلاق نافذة الأونلاين">✕</button></header>
     <div class="ecOnBody">
@@ -1330,8 +1331,10 @@ body #settingsPanel .quality-options .fps-btn{white-space:normal!important;overf
 <div id="gameAnnouncementOverlay" role="dialog" aria-labelledby="gameAnnouncementTitle">
   <section id="gameAnnouncementCard"><button id="gameAnnouncementClose" type="button" aria-label="إغلاق الإعلان">×</button><div id="gameAnnouncementSticker" aria-hidden="true">✦ خبر من عالمك ✦</div><h2 id="gameAnnouncementTitle">إعلان اللعبة</h2><div id="gameAnnouncementText"></div><img id="gameAnnouncementImage" alt="صورة الإعلان"></section>
 </div>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="firebase-app-compat.js?v=2"></script>
+<script>if(typeof firebase==="undefined")document.write('<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"><\/script>')</script>
+<script src="firebase-database-compat.js?v=2"></script>
+<script>if(typeof firebase==="undefined"||!firebase.database)document.write('<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"><\/script>')</script>
 <script>
 const earthCraftFirebaseConfig={apiKey:"AIzaSyA2k-wSnJ3UjSNSv1amcodfjSNJthu_P6Y",databaseURL:"https://mohmed-e9bc6-default-rtdb.firebaseio.com",projectId:"mohmed-e9bc6",storageBucket:"mohmed-e9bc6.firebasestorage.app"};
 let earthCraftFirebase=null,earthCraftDB=null;
@@ -1345,7 +1348,8 @@ document.addEventListener('contextmenu',e=>e.preventDefault(),true);
 document.addEventListener('dragstart',e=>{if(!e.target.closest('input,textarea,[contenteditable="true"]'))e.preventDefault()},true);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['c','x','a'].includes(String(e.key).toLowerCase())){e.preventDefault();e.stopImmediatePropagation()}if(e.shiftKey&&(e.ctrlKey||e.metaKey)&&e.key==='Insert'){e.preventDefault();e.stopImmediatePropagation()}},true);
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="three.min.js?v=2"></script>
+<script>if(typeof THREE==="undefined")document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
 <script src="performance.js"></script>
 <script id="ecMenuScreen">window.__ecMenuScreen=function(){var g=new THREE.Group();var tx=new THREE.TextureLoader().load('./loading-screen.png');if(window.__ecBoardLit===false&&THREE.sRGBEncoding)tx.encoding=THREE.sRGBEncoding;
 var W=6,H=W*9/16;g.add(new THREE.Mesh(new THREE.BoxGeometry(W+.5,H+.5,.35),new THREE.MeshBasicMaterial({color:0x14181f,fog:false})));
@@ -3977,8 +3981,8 @@ async function ensureFirebase(){
   if(earthCraftDB)return true;
   if(!navigator.onLine)return false;
   try{
-    if(typeof firebase==='undefined'||!firebase.initializeApp)await loadScriptOnce('https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js');
-    if(!firebase.database)await loadScriptOnce('https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js');
+    if(typeof firebase==='undefined'||!firebase.initializeApp)await loadScriptOnce('firebase-app-compat.js');
+    if(!firebase.database)await loadScriptOnce('firebase-database-compat.js');
     if(!earthCraftFirebase)earthCraftFirebase=firebase.initializeApp(earthCraftFirebaseConfig,'earth-craft-online');
     earthCraftDB=firebase.database(earthCraftFirebase);try{earthCraftDB.goOffline()}catch(e2){}if(window.startEarthCraftAnnouncementListener)window.startEarthCraftAnnouncementListener();return true
   }catch(e){console.warn('Firebase late load failed',e);return false}
@@ -11648,4 +11652,28 @@ html body #ecGate[role="dialog"] .ecn .ecgs{min-height:14px!important;margin-top
 }
 </style>
 
-<style id="ecAcctPos">html body #ecAcct{left:max(24px,env(safe-area-inset-left))!important;right:auto!important;top:max(24px,env(safe-area-inset-top))!important;width:clamp(38px,10vh,50px)!important;height:clamp(38px,10vh,50px)!important;box-sizing:border-box!important}</style><!-- build-2026-12-19-loadingscreen --></body></html>
+<style id="ecAcctPos">html body #ecAcct{left:max(24px,env(safe-area-inset-left))!important;right:auto!important;top:max(24px,env(safe-area-inset-top))!important;width:clamp(38px,10vh,50px)!important;height:clamp(38px,10vh,50px)!important;box-sizing:border-box!important}</style><!-- build-2026-12-19-loadingscreen --><script id="ecLibGuard">
+(function(){
+  var missing=(typeof THREE==='undefined')||(typeof firebase==='undefined');
+  if(!missing){try{sessionStorage.removeItem('ecLibTries')}catch(e){}return}
+  var tries=0;try{tries=Number(sessionStorage.getItem('ecLibTries')||0)||0}catch(e){}
+  if(navigator.onLine!==false&&tries<2){
+    try{sessionStorage.setItem('ecLibTries',String(tries+1))}catch(e){}
+    setTimeout(function(){location.reload()},900);
+    return;
+  }
+  try{document.getElementById('characterPanel').style.display='none'}catch(e){}
+  function show(){
+    if(document.getElementById('ecLibGuardBox'))return;
+    var d=document.createElement('div');
+    d.id='ecLibGuardBox';d.dir='rtl';
+    d.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#06121f;font-family:system-ui,Tahoma,sans-serif;color:#eaf6ff;text-align:center;padding:22px';
+    d.innerHTML='<div style="max-width:430px"><div style="font:800 22px system-ui;margin-bottom:10px">'+(navigator.onLine===false?'محتاجة نت أول مرة':'تعذر تحميل ملفات اللعبة')+'</div><div style="font:600 15px/1.9 system-ui;color:#b9d2e4">'+(navigator.onLine===false?'اللعبة بتنزّل ملفاتها الأساسية من السيرفر أول مرة. وصّل النت وسيبها تفتح لوحدها، أو دوس «حاول تاني».':'النت موجود بس الملفات موصلتش. دوس «حاول تاني» — لو فضلت واقفة اقفل التطبيق وافتحه.')+'</div><button id="ecLibRetry" type="button" style="margin-top:16px;padding:12px 22px;border-radius:12px;border:0;background:linear-gradient(110deg,#47cf8c,#16865b);color:#04140c;font:800 15px system-ui;cursor:pointer">حاول تاني</button></div>';
+    document.body.appendChild(d);
+    var b=document.getElementById('ecLibRetry');if(b)b.onclick=function(){location.reload()};
+  }
+  show();
+  addEventListener('online',function(){location.reload()});
+})();
+</script>
+</body></html>

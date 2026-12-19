@@ -8,6 +8,7 @@ mkdir -p "$SHOTS"
 
 shot() { timeout 60 adb exec-out screencap -p > "$SHOTS/$1.png" || true; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$SHOTS/$1.xml" >/dev/null 2>&1; }
+focus() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true; }
 
 tap_text() { # tap_text "<label>" <dump-name>
   dump "$2"
@@ -31,6 +32,9 @@ adb wait-for-device
 timeout 60 adb shell wm size 720x1612
 timeout 60 adb shell wm density 320
 adb shell settings put global window_animation_scale 0 || true
+# Android 13+ shows a "Viewing full screen / GOT IT" card over the app on first run,
+# which swallows every tap. It is a system education dialog, so it can be switched off.
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 timeout 240 adb install -r out/EARTH-CRAFT.apk || { echo "FAILED: install"; exit 1; }
 
 # one unmistakable picture in the gallery to pick
@@ -45,16 +49,18 @@ adb logcat -c
 adb shell am start -n com.mohmed.earthcraft/.MainActivity
 sleep 30
 shot 1-start
+focus
 
-# the account badge sits top-left; it opens the account window (only when signed in)
-adb shell input tap 49 49
+# the account badge sits top-left (24px + 50px box at dpr 2); it opens the account
+# window, which only exists while signed in
+adb shell input tap 98 98
 sleep 5
 shot 2-account
 dump ui-account
-if ! python3 tools/ui_find.py "$SHOTS/ui-account.xml" text "تغيير الصورة" >/dev/null; then
-  echo "not signed in yet, creating an account first"
+if ! grep -q 'تغيير الصورة' "$SHOTS/ui-account.xml" 2>/dev/null; then
+  echo "not signed in yet (or the page is not visible to uiautomator), creating an account"
   STAMP=$(date +%s)
-  timeout 20 adb shell input tap 1150 290 || true
+  timeout 20 adb shell input tap 1150 330 || true
   sleep 2
   timeout 20 adb shell input text "@ecpic$STAMP" || true
   sleep 1
@@ -62,24 +68,49 @@ if ! python3 tools/ui_find.py "$SHOTS/ui-account.xml" text "تغيير الصو�
   sleep 1
   timeout 20 adb shell input text "ecpass123" || true
   sleep 1
-  timeout 20 adb shell input keyevent 66 || true
+  # ENTER alone did not submit the form in an earlier run; close the keyboard and
+  # press the page's own green button instead
+  timeout 20 adb shell input keyevent 4 || true
+  sleep 3
+  shot 2a-filled
+  timeout 20 adb shell input tap 800 585 || true
   sleep 25
   shot 2b-menu
-  adb shell input tap 49 49
+  focus
+  adb shell input tap 98 98
   sleep 5
   shot 2-account
   dump ui-account
 fi
 
-if ! tap_text "تغيير الصورة" ui-account-tap; then
-  echo "FAILED: the account window has no picture button on screen (see $SHOTS/ui-account.xml)"
+opened=""
+if tap_text "تغيير الصورة" ui-account-tap; then
+  opened="1"
+else
+  # uiautomator cannot see inside the WebView, so try the picture button's place on the
+  # card: the avatar block with the camera button sits at the top of the account card.
+  for xy in "470 150" "560 150" "470 210" "560 210" "650 150" "650 210"; do
+    adb shell input tap $xy
+    sleep 3
+    if ! focus | grep -q com.mohmed.earthcraft; then
+      echo "the picker opened after tapping $xy"
+      opened="1"
+      break
+    fi
+  done
+fi
+
+if [ -z "$opened" ]; then
+  echo "FAILED: the picture button did not open a picker (see $SHOTS/ui-account.xml and 2-account.png)"
   shot 3-picker-missing
   timeout 60 adb logcat -d | grep -E 'ECAPP|ECWEB|AndroidRuntime|FATAL' > "$SHOTS/photo-logcat.txt" || true
   exit 0
 fi
+
 sleep 7
 shot 3-picker
 dump ui-picker
+focus
 
 if ! tap_tile ui-picker; then
   echo "FAILED: nothing to tap in the picker (see $SHOTS/ui-picker.xml)"

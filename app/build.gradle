@@ -10,8 +10,8 @@ android {
         applicationId 'com.mohmed.earthcraft'
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
         // No native code is shipped, so the APK runs on every ABI (armeabi-v7a included).
         ndk {
             abiFilters 'armeabi-v7a', 'arm64-v8a'

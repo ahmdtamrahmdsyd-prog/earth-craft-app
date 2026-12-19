@@ -75,7 +75,7 @@ jobs:
       - name: Run the app on an emulator
         id: emulator
         continue-on-error: true
-        timeout-minutes: 14
+        timeout-minutes: 22
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -85,7 +85,9 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: timeout 900 bash tools/emulator-test.sh
+          script: |
+            timeout 900 bash tools/emulator-test.sh
+            timeout 300 bash tools/photo-test.sh
 
       - name: Publish screenshots and logs
         if: always()
@@ -95,6 +97,8 @@ jobs:
           files: |
             shots/*.png
             shots/*.txt
+            shots-photo/*.png
+            shots-photo/*.txt
 
       - name: Keep this run's screenshots
         if: always()
@@ -104,6 +108,64 @@ jobs:
           path: shots/
           if-no-files-found: ignore
 
+      - name: Check the picture picker
+        if: always()
+        run: bash tools/verify-photo.sh
+
       - name: Check what the emulator run proved
         if: always()
         run: bash tools/verify-shots.sh
+
+  photo:
+    # The phone runs Android 14, so the picture picker is checked on Android 14 too.
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Pick a picture on Android 14
+        id: photo
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: timeout 900 bash tools/photo-test.sh
+
+      - name: Publish the picker screenshots
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: |
+            shots-photo/*.png
+            shots-photo/*.txt
+
+      - name: Keep this run's picker screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-photo-${{ github.run_id }}
+          path: shots-photo/
+          if-no-files-found: ignore
+
+      - name: Check the picture picker
+        if: always()
+        run: bash tools/verify-photo.sh

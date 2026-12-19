@@ -3,7 +3,10 @@ package com.mohmed.earthcraft;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -23,6 +26,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.ValueCallback;
 import android.webkit.WebViewClient;
 
 import androidx.core.app.ActivityCompat;
@@ -40,11 +44,14 @@ public class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
 
     private static final int REQ_MIC = 4711;
+    private static final int REQ_PICK_PICTURE = 4713;
 
     private WebView web;
     /** Icon on a dark panel, on screen until the login page is ready. */
     private FrameLayout launch;
     private PermissionRequest pendingWebPermission;
+    /** The page's open file input (the account picture uses one) waiting for an answer. */
+    private ValueCallback<Uri[]> pendingFileChooser;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final long startMs = System.currentTimeMillis();
     /** The version the WebView is showing right now (the ?v= in its URL). */
@@ -83,7 +90,9 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        // true so a picture the player picks can be read back by the page (content:// uri);
+        // the app has no provider of its own, so nothing else becomes reachable.
+        s.setAllowContentAccess(true);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
@@ -123,6 +132,43 @@ public class MainActivity extends Activity {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
                 Log.i(TAG, "ECWEB " + m.message() + " @" + m.lineNumber());
+                return true;
+            }
+
+            /**
+             * The account picture button on the page is an <input type=file>. Without this the
+             * WebView swallows the tap and nothing opens. Android 13+ answers with the system
+             * photo picker (no permission at all); older versions with the system file picker,
+             * which hands back a content:// uri the app is already allowed to read.
+             */
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                // a second request would leave the first input hanging forever
+                if (pendingFileChooser != null) {
+                    pendingFileChooser.onReceiveValue(null);
+                    pendingFileChooser = null;
+                }
+                pendingFileChooser = callback;
+                Log.i(TAG, "EC: picture chooser asked accept="
+                        + java.util.Arrays.toString(params == null ? null : params.getAcceptTypes()));
+                try {
+                    startActivityForResult(pictureIntent(params), REQ_PICK_PICTURE);
+                } catch (ActivityNotFoundException e) {
+                    try {
+                        startActivityForResult(fileIntent(params), REQ_PICK_PICTURE);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "EC: no picker on this phone " + t);
+                        pendingFileChooser = null;
+                        callback.onReceiveValue(null);
+                        return false;
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "EC: picker failed " + t);
+                    pendingFileChooser = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
                 return true;
             }
 
@@ -299,6 +345,75 @@ public class MainActivity extends Activity {
         }, delayMs);
     }
 
+    /** Android 13+: the system photo picker, no storage permission involved. */
+    private Intent pictureIntent(WebChromeClient.FileChooserParams params) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            Intent i = new Intent("android.provider.action.PICK_IMAGES");
+            i.setType("image/*");
+            return i;
+        }
+        return fileIntent(params);
+    }
+
+    /** Any version: the system file picker, which grants the app the one uri it returns. */
+    private Intent fileIntent(WebChromeClient.FileChooserParams params) {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        String type = "image/*";
+        String[] accept = params == null ? null : params.getAcceptTypes();
+        if (accept != null && accept.length > 0 && accept[0] != null && !accept[0].trim().isEmpty()) {
+            type = accept[0].trim();
+        }
+        i.setType(type);
+        if (params != null && params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        return i;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_PICK_PICTURE) {
+            ValueCallback<Uri[]> callback = pendingFileChooser;
+            pendingFileChooser = null;
+            Uri[] picked = null;
+            if (resultCode == RESULT_OK && data != null) {
+                ClipData clip = data.getClipData();
+                if (clip != null && clip.getItemCount() > 0) {
+                    picked = new Uri[clip.getItemCount()];
+                    for (int i = 0; i < clip.getItemCount(); i++) {
+                        picked[i] = clip.getItemAt(i).getUri();
+                    }
+                } else if (data.getData() != null) {
+                    picked = new Uri[]{data.getData()};
+                }
+            }
+            // the page keeps its input waiting until this call, cancelled or not
+            if (callback != null) {
+                Log.i(TAG, "EC: picture back " + describe(picked));
+                callback.onReceiveValue(picked);
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /** Logged so a test can prove the picked picture really reached the page. */
+    private String describe(Uri[] picked) {
+        if (picked == null || picked.length == 0) return "none";
+        Uri uri = picked[0];
+        long bytes = -1;
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+            bytes = 0;
+            byte[] buf = new byte[8192];
+            int n;
+            while (in != null && (n = in.read(buf)) > 0) bytes += n;
+        } catch (Throwable t) {
+            return picked.length + " uri(s), first unreadable " + t;
+        }
+        return picked.length + " uri(s), first=" + uri + " bytes=" + bytes;
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         if (requestCode == REQ_MIC) {
@@ -362,6 +477,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (pendingFileChooser != null) {
+            pendingFileChooser.onReceiveValue(null);
+            pendingFileChooser = null;
+        }
         if (web != null) {
             web.loadUrl("about:blank");
             web.destroy();
